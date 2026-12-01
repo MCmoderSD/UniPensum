@@ -37,6 +37,7 @@ import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.List;
 
+import de.mcmodersd.unipensum.domain.logic.Weeks;
 import de.mcmodersd.unipensum.ui.format.TimeFormat;
 
 /**
@@ -58,8 +59,8 @@ public class MonthCalendarView extends LinearLayout {
     private final Grid grid;
 
     private YearMonth month = YearMonth.now();
-    private LocalDate min = LocalDate.of(2000, 1, 1);
-    private LocalDate max = LocalDate.of(2100, 12, 31);
+    private LocalDate min = Weeks.FIRST_DAY;
+    private LocalDate max = Weeks.LAST_DAY;
     private LocalDate selected;
     private boolean weekdaysOnly;
     private OnDateSelectedListener listener;
@@ -111,10 +112,11 @@ public class MonthCalendarView extends LinearLayout {
         refresh();
     }
 
-    /** Marks the date and shows its month. */
+    /** Marks the date and shows its month, or the nearest month of the range if the date lies outside it. */
     public void setSelected(LocalDate date) {
         this.selected = date;
-        if (date != null) month = YearMonth.from(date);
+        // The arrows only lead to months of the range, so from a month outside it there would be no way in.
+        if (date != null) month = YearMonth.from(date.isBefore(min) ? min : date.isAfter(max) ? max : date);
         refresh();
     }
 

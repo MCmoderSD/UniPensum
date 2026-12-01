@@ -1,7 +1,7 @@
 package de.mcmodersd.unipensum.domain.logic;
 
 import static de.mcmodersd.unipensum.domain.logic.Weeks.*;
-import static java.time.DayOfWeek.MONDAY;
+import static java.time.DayOfWeek.*;
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
@@ -16,8 +16,17 @@ public class WeeksTest {
     }
 
     @Test
+    public void thePages_reachFrom1970ToTheEndOf2100() {
+        // 1 January 1970 is a Thursday, so the first page starts in the old year.
+        assertEquals(LocalDate.of(1969, 12, 29), Weeks.mondayOf(0));
+        assertEquals(0, Weeks.positionOf(FIRST_DAY));
+        assertEquals(LocalDate.of(2100, 12, 27), Weeks.mondayOf(PAGE_COUNT - 1));
+        assertEquals(PAGE_COUNT - 1, Weeks.positionOf(LAST_DAY));
+    }
+
+    @Test
     public void mondayOfAndPositionOf_areInverse() {
-        for (var position : new int[]{0, 1, 300, 1559}) {
+        for (var position : new int[]{0, 1, 300, PAGE_COUNT - 1}) {
             var monday = Weeks.mondayOf(position);
             assertEquals(MONDAY, monday.getDayOfWeek());
             assertEquals(position, Weeks.positionOf(monday));
@@ -28,7 +37,7 @@ public class WeeksTest {
 
     @Test
     public void positionBeforeTheAnchor_isNegative() {
-        assertEquals(-1, Weeks.positionOf(LocalDate.of(2020, 1, 5)));
+        assertEquals(-1, Weeks.positionOf(LocalDate.of(1969, 12, 28)));
     }
 
     @Test
@@ -47,8 +56,8 @@ public class WeeksTest {
 
     @Test
     public void initialPosition_isClampedToThePagerRange() {
-        assertEquals(0, Weeks.initialPosition(LocalDate.of(2001, 1, 1)));
-        assertEquals(PAGE_COUNT - 1, Weeks.initialPosition(LocalDate.of(2099, 1, 1)));
+        assertEquals(0, Weeks.initialPosition(LocalDate.of(1960, 1, 1)));
+        assertEquals(PAGE_COUNT - 1, Weeks.initialPosition(LocalDate.of(2200, 1, 1)));
     }
 
     @Test
