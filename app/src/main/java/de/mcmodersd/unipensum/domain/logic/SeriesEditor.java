@@ -167,9 +167,15 @@ public final class SeriesEditor {
         }
     }
 
-    /** The old series stops the day before the split. */
+    /**
+     * The old series stops the day before the split, but never later than it did and never before it begins,
+     * also if the session at the split was moved outside the period of the series.
+     */
     private static Schedule endBefore(Schedule schedule, Session target) {
-        return schedule.withLast(target.day().minusDays(1));
+        var last = target.day().minusDays(1);
+        if (last.isAfter(schedule.last())) last = schedule.last();
+        if (last.isBefore(schedule.first())) last = schedule.first();
+        return schedule.withLast(last);
     }
 
     private static Session find(ArrayList<Session> sessions, long sessionId) {

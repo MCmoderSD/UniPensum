@@ -370,6 +370,29 @@ public class SeriesEditorTest {
     }
 
     @Test
+    public void deleteFollowing_onADateMovedBehindTheEnd_doesNotProlongTheSeries() {
+        sessions.set(2, sessions.get(2).withDay(date(11, 9)));
+
+        var changes = SeriesEditor.delete(series, sessions, 103, THIS_AND_FOLLOWING);
+
+        assertEquals(series.schedule(), changes.updatedSeries.get(0).schedule());
+    }
+
+    @Test
+    public void deleteFollowing_afterADateWasMovedBeforeTheSeries_leavesAValidSchedule() {
+        var later = series(30, weekly(MONDAY, date(10, 12), date(11, 2)));
+        var dates = sessionsOf(later, 301);                                          // Oct 12, 19, 26, Nov 2
+        dates.set(2, dates.get(2).withDay(date(10, 5)));
+
+        var changes = SeriesEditor.delete(later, dates, 301, THIS_AND_FOLLOWING);
+
+        var left = changes.updatedSeries.get(0).schedule();
+        // A schedule that ends before it begins would not come back from a backup.
+        assertEquals(SemesterRules.ScheduleCheck.OK, SemesterRules.checkSchedule(SEMESTER, left));
+        assertEquals(weekly(MONDAY, date(10, 12), date(10, 12)), left);
+    }
+
+    @Test
     public void unknownSession_isRejected() {
         assertThrows(IllegalArgumentException.class, () -> SeriesEditor.delete(series, sessions, 999, THIS_ONLY));
         assertThrows(IllegalArgumentException.class, () -> SeriesEditor.edit(
