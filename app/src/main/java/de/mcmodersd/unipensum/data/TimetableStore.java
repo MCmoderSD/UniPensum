@@ -106,6 +106,10 @@ public final class TimetableStore {
         return views;
     }
 
+    public static Semester loadSemester(SQLiteDatabase db, long semesterId) {
+        return require(SemesterDao.get(db, semesterId), "semester", semesterId);
+    }
+
     public static ArrayList<CourseWithSeries> listCourses(SQLiteDatabase db, long semesterId) {
         var result = new ArrayList<CourseWithSeries>();
         for (var course : CourseDao.listBySemester(db, semesterId)) {
@@ -285,7 +289,7 @@ public final class TimetableStore {
             var courseId = CourseDao.insert(
                     db, new Course(
                             0, semester.id(), requireName(course.name()),
-                            course.color(), cleanLink(course.moodleLink())
+                            course.color(), TextSanitizer.webLink(course.moodleLink())
                     )
             );
             for (var template : series) insertSeries(db, semester, courseId, template);
@@ -303,8 +307,8 @@ public final class TimetableStore {
             var stored = loadCourse(db, course.id());
             CourseDao.update(
                     db, new Course(
-                            course.id(), stored.course().semesterId(),
-                            requireName(course.name()), course.color(), cleanLink(course.moodleLink())
+                            course.id(), stored.course().semesterId(), requireName(course.name()),
+                            course.color(), TextSanitizer.webLink(course.moodleLink())
                     )
             );
 
@@ -428,11 +432,6 @@ public final class TimetableStore {
             return clean.withLecturer(NO_LECTURER);
         }
         return clean;
-    }
-
-    /** @throws IllegalArgumentException if the link is not a web link, see {@link TextSanitizer#webLink} */
-    private static String cleanLink(String link) {
-        return TextSanitizer.webLink(link);
     }
 
     private static String requireName(String name) {
