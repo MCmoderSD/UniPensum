@@ -352,7 +352,7 @@ public final class TimetableStore {
     /**
      * @param details complete new details of the edited session
      * @param day     new date, used for {@link EditScope#THIS_ONLY}
-     * @param schedule new recurrence, used for the series scopes
+     * @param schedule new recurrence, used for the series scopes, {@code null} if it was not changed
      * @see SeriesEditor#edit
      */
     public static void editSession(SQLiteDatabase db, long sessionId, EditScope scope,

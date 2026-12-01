@@ -290,6 +290,45 @@ public class SeriesEditorTest {
     }
 
     @Test
+    public void editFollowing_onTheFirstDateLeft_withAnUnchangedSchedule_keepsEveryDate() {
+        // The first date is gone, so the one at hand starts later than its series.
+        sessions.remove(0);
+
+        var changes = edit(102, THIS_AND_FOLLOWING, withRoom(details(), "B2"), null);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertTrue(changes.newSessions.isEmpty());
+        assertTrue(changes.newSeries.isEmpty());
+        assertEquals(4, changes.updatedSessions.size());
+        assertEquals(series.schedule(), changes.updatedSeries.get(0).schedule());
+    }
+
+    @Test
+    public void editAll_withAnUnchangedSchedule_keepsEveryDate() {
+        var changes = edit(103, ALL, withRoom(details(), "B2"), null);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertEquals(5, changes.updatedSessions.size());
+        assertEquals(series.schedule(), changes.updatedSeries.get(0).schedule());
+    }
+
+    @Test
+    public void editFollowing_onADateMovedBehindTheEnd_takesItOverAsItIs() {
+        sessions.set(2, new Session(103, 10, date(11, 9), withNote(details(), "bring laptop")));
+
+        var changes = edit(103, THIS_AND_FOLLOWING, withRoom(withNote(details(), "bring laptop"), "B2"), null);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertEquals(date(11, 2), changes.updatedSeries.get(0).schedule().last());
+        var created = changes.newSeries.get(0);
+        assertEquals(weekly(MONDAY, date(11, 9), date(11, 9)), created.series().schedule());
+        assertTrue(created.sessions().isEmpty());
+        assertEquals(List.of(103L), created.adopted().stream().map(Session::id).toList());
+        assertEquals("B2", created.adopted().get(0).details().room());
+        assertEquals("bring laptop", created.adopted().get(0).details().note());
+    }
+
+    @Test
     public void editFollowing_withChangedRhythm_regeneratesTheFollowingSessions() {
         var biweekly = new Schedule(MONDAY, date(10, 5), date(11, 2), 2);
 

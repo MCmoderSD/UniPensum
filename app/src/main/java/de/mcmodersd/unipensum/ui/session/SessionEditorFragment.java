@@ -139,7 +139,7 @@ public class SessionEditorFragment extends Fragment {
         int interval = 1;
         LocalDate day;
         Semester semester;
-        /** Session mode only: what the series looked like when the form opened. */
+        /** The schedule as the form showed it when it opened, {@code null} for a new event. */
         Schedule originalSchedule;
         /** Series mode only: the entry being edited, {@code null} for a new one. */
         Series source;
@@ -249,6 +249,7 @@ public class SessionEditorFragment extends Fragment {
             result.first = source.schedule().first();
             result.last = source.schedule().last();
             result.interval = source.schedule().intervalWeeks();
+            result.originalSchedule = source.schedule();
         } else {
             result.first = semester.start();
             result.last = lectureEnd(semester, result.first);
@@ -267,8 +268,9 @@ public class SessionEditorFragment extends Fragment {
         var series = context.series().schedule();
         result.weekday = series.weekday();
         result.interval = series.intervalWeeks();
-        result.last = series.last();
         result.first = scope == THIS_AND_FOLLOWING ? context.session().day() : series.first();
+        // A date that was moved behind the end of its series takes the end along, so the period is not empty.
+        result.last = series.last().isBefore(result.first) ? result.first : series.last();
         result.day = context.session().day();
         result.originalSchedule = new Schedule(result.weekday, result.first, result.last, result.interval);
         return result;
@@ -577,9 +579,11 @@ public class SessionEditorFragment extends Fragment {
             linkField.setError(getString(error_link));
             valid = false;
         }
-        Schedule schedule = null;
-        if (!thisOnly()) {
-            schedule = currentSchedule();
+        // Only a schedule the user changed is checked and sent to the store. An untouched one stays as it is stored,
+        // which may differ by now, and may hold no date of its own pattern, only ones that were moved.
+        var schedule = thisOnly() ? null : currentSchedule();
+        var scheduleChanged = schedule != null && !schedule.equals(form.originalSchedule);
+        if (scheduleChanged) {
             var problem = scheduleProblem(schedule);
             if (problem != null) {
                 scheduleError.setText(problem);
@@ -617,7 +621,7 @@ public class SessionEditorFragment extends Fragment {
         saveButton.setEnabled(false);
         UniPensumApp.from(requireContext()).repository().editSession(
                 sessionId, scope, details,
-                thisOnly() ? form.day : null, schedule, new Database.Callback<>() {
+                thisOnly() ? form.day : null, scheduleChanged ? schedule : null, new Database.Callback<>() {
                     @Override
                     public void onSuccess(Void result) {
                         if (!isAdded()) return;

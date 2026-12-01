@@ -617,6 +617,32 @@ public class TimetableStoreTest {
         assertTrue(timetable.on(date(10, 8)).isEmpty());
     }
 
+    // --- editors that were open while the events changed elsewhere ---
+
+    private SessionDetails lectureIn(String room) {
+        return new SessionDetails(
+                LECTURE, 8 * 60, 11 * 60, IN_PERSON, false,
+                room, null, lecturerId, null, NO_REMINDER
+        );
+    }
+
+    /** A course with five Mondays, from {@link #START} to November 2. */
+    private long fiveMondays() {
+        return course(semester(START, END), series(lecture(), MONDAY, START, date(11, 2), 1));
+    }
+
+    @Test
+    public void editSession_withAnUnchangedSchedule_keepsDatesDeletedMeanwhile() {
+        fiveMondays();
+        var first = sessionIdOn(date(10, 5));
+        TimetableStore.deleteSession(db, sessionIdOn(date(10, 19)), THIS_AND_FOLLOWING);
+
+        TimetableStore.editSession(db, first, ALL, lectureIn("B2"), null, null);
+
+        assertEquals(2, rows("session"));
+        assertEquals("B2", TimetableStore.loadTimetable(db).on(date(10, 12)).get(0).session().details().room());
+    }
+
     @Test
     public void foreignKeys_areEnforced() {
         var orphan = new ContentValues();
