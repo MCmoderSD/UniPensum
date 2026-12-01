@@ -221,8 +221,8 @@ public class SeriesEditorTest {
         sessions.set(2, sessions.get(2).withDetails(withNote(details(), "bring laptop")));
 
         var changes = SeriesEditor.editSeries(
-                SEMESTER, series, sessions,
-                withRoom(details(), "B2"), series.schedule()
+                SEMESTER, series, sessions, series,
+                new Series(10, 1, withRoom(details(), "B2"), series.schedule())
         );
 
         assertEquals("B2", changes.updatedSeries.get(0).details().room());
@@ -233,20 +233,36 @@ public class SeriesEditorTest {
 
     @Test
     public void editSeries_unchanged_isEmpty() {
-        assertTrue(SeriesEditor.editSeries(SEMESTER, series, sessions, series.details(), series.schedule()).isEmpty());
+        assertTrue(SeriesEditor.editSeries(SEMESTER, series, sessions, series, series).isEmpty());
     }
 
     @Test
     public void editSeries_changedSchedule_regeneratesSessions() {
         var tuesdays = new Schedule(TUESDAY, date(10, 5), date(11, 2), 1);
 
-        var changes = SeriesEditor.editSeries(SEMESTER, series, sessions, series.details(), tuesdays);
+        var changes = SeriesEditor.editSeries(SEMESTER, series, sessions, series, series.withSchedule(tuesdays));
 
         assertEquals(List.of(101L, 102L, 103L, 104L, 105L), changes.deletedSessionIds);
         assertEquals(
                 List.of(date(10, 6), date(10, 13), date(10, 20), date(10, 27)),
                 changes.newSessions.stream().map(Session::day).toList()
         );
+    }
+
+    @Test
+    public void editSeries_keepsAnEndThatWasMovedWhileTheEditorWasOpen() {
+        // The last two dates were deleted elsewhere; the editor still shows the series as it was before.
+        var stored = series.withSchedule(weekly(MONDAY, date(10, 5), date(10, 19)));
+        var left = sessionsOf(stored, 101);
+        var edited = new Series(10, 1, withRoom(details(), "B2"), series.schedule());
+
+        var changes = SeriesEditor.editSeries(SEMESTER, stored, left, series, edited);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertTrue(changes.newSessions.isEmpty());
+        assertEquals(stored.schedule(), changes.updatedSeries.get(0).schedule());
+        assertEquals("B2", changes.updatedSeries.get(0).details().room());
+        assertEquals(3, changes.updatedSessions.size());
     }
 
     // --- edit: this and following ---

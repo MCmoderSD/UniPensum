@@ -49,13 +49,19 @@ public final class SeriesEditor {
     }
 
     /**
-     * Edits a series as a whole without going through one of its sessions, as the course editor does.
-     * The series template is the baseline: fields that differ from it are carried over to every session,
-     * fields that stay as they are keep each session's individual value.
+     * Edits a series as a whole without going through one of its sessions, as the course editor does. What the
+     * user changed is what differs between {@code opened} and {@code edited}: it is carried over to the stored
+     * series and every session. Everything else keeps its stored value, also what was changed elsewhere while
+     * the editor was open, and each session's individual values.
+     *
+     * @param stored the series as it is now
+     * @param opened the series as it was when the editor opened
+     * @param edited the series as the editor leaves it
      */
-    public static ChangeSet editSeries(Semester semester, Series series, ArrayList<Session> sessions,
-                                       SessionDetails details, Schedule schedule) {
-        return editAll(semester, series, sessions, series.details(), details, schedule);
+    public static ChangeSet editSeries(Semester semester, Series stored, ArrayList<Session> sessions,
+                                       Series opened, Series edited) {
+        var schedule = edited.schedule().equals(opened.schedule()) ? stored.schedule() : edited.schedule();
+        return editAll(semester, stored, sessions, opened.details(), edited.details(), schedule);
     }
 
     public static ChangeSet delete(Series series, ArrayList<Session> sessions, long sessionId, EditScope scope) {

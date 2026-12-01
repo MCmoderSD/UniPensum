@@ -87,9 +87,10 @@ public final class TimetableRepository {
         database.write(db -> TimetableStore.createCourse(db, course, series), callback);
     }
 
-    public void saveCourse(Course course, ArrayList<Series> series, Callback<Void> callback) {
+    public void saveCourse(Course course, ArrayList<Series> opened, ArrayList<Series> series,
+                           Callback<Void> callback) {
         database.write(db -> {
-            TimetableStore.saveCourse(db, course, series);
+            TimetableStore.saveCourse(db, course, opened, series);
             return null;
         }, callback);
     }

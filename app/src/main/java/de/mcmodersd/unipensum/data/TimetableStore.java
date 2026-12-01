@@ -298,11 +298,15 @@ public final class TimetableStore {
     }
 
     /**
-     * Saves an edited course together with its series as one transaction. Series of the stored course
-     * that are missing from {@code drafts} are deleted, drafts with id 0 are added, and drafts with a
-     * known id are applied with {@link SeriesEditor#editSeries} if they differ from what is stored.
+     * Saves an edited course together with its series as one transaction. Only what the user did in the editor
+     * is applied, because events can be edited and deleted elsewhere while it is open: series that are in
+     * {@code opened} but missing from {@code drafts} are deleted, drafts with id 0 are added, and drafts that
+     * differ from how they were opened are applied with {@link SeriesEditor#editSeries}. A series that was
+     * deleted in the meantime stays deleted, one that was added in the meantime stays.
+     *
+     * @param opened the series of the course as they were when the editor opened
      */
-    public static void saveCourse(SQLiteDatabase db, Course course, List<Series> drafts) {
+    public static void saveCourse(SQLiteDatabase db, Course course, List<Series> opened, List<Series> drafts) {
         transact(db, () -> {
             var stored = loadCourse(db, course.id());
             CourseDao.update(
@@ -318,8 +322,12 @@ public final class TimetableStore {
             for (var draft : drafts) {
                 if (draft.id() != 0) kept.add(draft.id());
             }
-            for (var series : stored.series()) {
-                if (!kept.contains(series.id())) SeriesDao.delete(db, series.id());
+            var openedById = new HashMap<Long, Series>();
+            for (var series : opened) {
+                openedById.put(series.id(), series);
+                if (storedById.containsKey(series.id()) && !kept.contains(series.id())) {
+                    SeriesDao.delete(db, series.id());
+                }
             }
 
             for (var draft : drafts) {
@@ -327,15 +335,21 @@ public final class TimetableStore {
                     insertSeries(db, stored.semester(), course.id(), draft);
                     continue;
                 }
-                var current = require(storedById.get(draft.id()), "series", draft.id());
+                var before = require(openedById.get(draft.id()), "series", draft.id());
+                var current = storedById.get(draft.id());
                 // Untouched events are skipped before their text is validated, so an old value that today's
                 // rules would refuse (a link written long ago) cannot block saving the rest of the course.
-                if (current.details().equals(draft.details()) && current.schedule().equals(draft.schedule())) continue;
-                var details = requireValid(db, draft.details());
+                if (current == null
+                        || (before.details().equals(draft.details()) && before.schedule().equals(draft.schedule()))) {
+                    continue;
+                }
+                var edited = new Series(
+                        draft.id(), draft.courseId(), requireValid(db, draft.details()), draft.schedule()
+                );
                 apply(
                         db, SeriesEditor.editSeries(
                                 stored.semester(), current,
-                                SessionDao.listBySeries(db, current.id()), details, draft.schedule()
+                                SessionDao.listBySeries(db, current.id()), before, edited
                         )
                 );
             }

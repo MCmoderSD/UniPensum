@@ -24,6 +24,7 @@ public class CourseDraftViewModel extends ViewModel {
     private CourseColor color = BLUE;
     private String moodleLink = "";
     private final ArrayList<Series> series = new ArrayList<>();
+    private final ArrayList<Series> opened = new ArrayList<>();
 
     public void startNew(Semester semester) {
         this.courseId = 0;
@@ -32,6 +33,7 @@ public class CourseDraftViewModel extends ViewModel {
         this.color = BLUE;
         this.moodleLink = "";
         this.series.clear();
+        this.opened.clear();
     }
 
     public void startEdit(CourseContext context) {
@@ -42,6 +44,8 @@ public class CourseDraftViewModel extends ViewModel {
         this.moodleLink = context.course().moodleLink() == null ? "" : context.course().moodleLink();
         this.series.clear();
         this.series.addAll(context.series());
+        this.opened.clear();
+        this.opened.addAll(context.series());
     }
 
     /** {@code false} if no editor was prepared, which happens when the process was restored. */
@@ -90,5 +94,10 @@ public class CourseDraftViewModel extends ViewModel {
     /** Mutable on purpose: the editors add, replace and remove entries. */
     public ArrayList<Series> series() {
         return series;
+    }
+
+    /** The series as they were when the editor opened. Save applies only what differs from them. */
+    public ArrayList<Series> opened() {
+        return opened;
     }
 }
