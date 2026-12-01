@@ -196,7 +196,10 @@ public final class BackupExportSheet extends UpSheet {
         }
         if (!mine) {
             clear(chars);
-            if (target != null) showOutcome(backup_export_interrupted, true);
+            if (target != null) {
+                UniPensumApp.from(requireContext()).backups().discardIfEmpty(target);
+                showOutcome(backup_export_interrupted, true);
+            }
             return;
         }
         exportButton.setEnabled(true);
