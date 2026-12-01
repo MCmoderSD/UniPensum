@@ -221,8 +221,8 @@ public class SeriesEditorTest {
         sessions.set(2, sessions.get(2).withDetails(withNote(details(), "bring laptop")));
 
         var changes = SeriesEditor.editSeries(
-                SEMESTER, series, sessions,
-                withRoom(details(), "B2"), series.schedule()
+                SEMESTER, series, sessions, series,
+                new Series(10, 1, withRoom(details(), "B2"), series.schedule())
         );
 
         assertEquals("B2", changes.updatedSeries.get(0).details().room());
@@ -233,20 +233,36 @@ public class SeriesEditorTest {
 
     @Test
     public void editSeries_unchanged_isEmpty() {
-        assertTrue(SeriesEditor.editSeries(SEMESTER, series, sessions, series.details(), series.schedule()).isEmpty());
+        assertTrue(SeriesEditor.editSeries(SEMESTER, series, sessions, series, series).isEmpty());
     }
 
     @Test
     public void editSeries_changedSchedule_regeneratesSessions() {
         var tuesdays = new Schedule(TUESDAY, date(10, 5), date(11, 2), 1);
 
-        var changes = SeriesEditor.editSeries(SEMESTER, series, sessions, series.details(), tuesdays);
+        var changes = SeriesEditor.editSeries(SEMESTER, series, sessions, series, series.withSchedule(tuesdays));
 
         assertEquals(List.of(101L, 102L, 103L, 104L, 105L), changes.deletedSessionIds);
         assertEquals(
                 List.of(date(10, 6), date(10, 13), date(10, 20), date(10, 27)),
                 changes.newSessions.stream().map(Session::day).toList()
         );
+    }
+
+    @Test
+    public void editSeries_keepsAnEndThatWasMovedWhileTheEditorWasOpen() {
+        // The last two dates were deleted elsewhere; the editor still shows the series as it was before.
+        var stored = series.withSchedule(weekly(MONDAY, date(10, 5), date(10, 19)));
+        var left = sessionsOf(stored, 101);
+        var edited = new Series(10, 1, withRoom(details(), "B2"), series.schedule());
+
+        var changes = SeriesEditor.editSeries(SEMESTER, stored, left, series, edited);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertTrue(changes.newSessions.isEmpty());
+        assertEquals(stored.schedule(), changes.updatedSeries.get(0).schedule());
+        assertEquals("B2", changes.updatedSeries.get(0).details().room());
+        assertEquals(3, changes.updatedSessions.size());
     }
 
     // --- edit: this and following ---
@@ -287,6 +303,45 @@ public class SeriesEditorTest {
         assertTrue(changes.newSeries.isEmpty());
         assertEquals(5, changes.updatedSessions.size());
         assertEquals(date(11, 2), changes.updatedSeries.get(0).schedule().last());
+    }
+
+    @Test
+    public void editFollowing_onTheFirstDateLeft_withAnUnchangedSchedule_keepsEveryDate() {
+        // The first date is gone, so the one at hand starts later than its series.
+        sessions.remove(0);
+
+        var changes = edit(102, THIS_AND_FOLLOWING, withRoom(details(), "B2"), null);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertTrue(changes.newSessions.isEmpty());
+        assertTrue(changes.newSeries.isEmpty());
+        assertEquals(4, changes.updatedSessions.size());
+        assertEquals(series.schedule(), changes.updatedSeries.get(0).schedule());
+    }
+
+    @Test
+    public void editAll_withAnUnchangedSchedule_keepsEveryDate() {
+        var changes = edit(103, ALL, withRoom(details(), "B2"), null);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertEquals(5, changes.updatedSessions.size());
+        assertEquals(series.schedule(), changes.updatedSeries.get(0).schedule());
+    }
+
+    @Test
+    public void editFollowing_onADateMovedBehindTheEnd_takesItOverAsItIs() {
+        sessions.set(2, new Session(103, 10, date(11, 9), withNote(details(), "bring laptop")));
+
+        var changes = edit(103, THIS_AND_FOLLOWING, withRoom(withNote(details(), "bring laptop"), "B2"), null);
+
+        assertTrue(changes.deletedSessionIds.isEmpty());
+        assertEquals(date(11, 2), changes.updatedSeries.get(0).schedule().last());
+        var created = changes.newSeries.get(0);
+        assertEquals(weekly(MONDAY, date(11, 9), date(11, 9)), created.series().schedule());
+        assertTrue(created.sessions().isEmpty());
+        assertEquals(List.of(103L), created.adopted().stream().map(Session::id).toList());
+        assertEquals("B2", created.adopted().get(0).details().room());
+        assertEquals("bring laptop", created.adopted().get(0).details().note());
     }
 
     @Test
@@ -367,6 +422,29 @@ public class SeriesEditorTest {
         var changes = SeriesEditor.delete(series, sessions, 103, THIS_AND_FOLLOWING);
 
         assertEquals(List.of(103L, 101L, 104L, 105L), changes.deletedSessionIds);
+    }
+
+    @Test
+    public void deleteFollowing_onADateMovedBehindTheEnd_doesNotProlongTheSeries() {
+        sessions.set(2, sessions.get(2).withDay(date(11, 9)));
+
+        var changes = SeriesEditor.delete(series, sessions, 103, THIS_AND_FOLLOWING);
+
+        assertEquals(series.schedule(), changes.updatedSeries.get(0).schedule());
+    }
+
+    @Test
+    public void deleteFollowing_afterADateWasMovedBeforeTheSeries_leavesAValidSchedule() {
+        var later = series(30, weekly(MONDAY, date(10, 12), date(11, 2)));
+        var dates = sessionsOf(later, 301);                                          // Oct 12, 19, 26, Nov 2
+        dates.set(2, dates.get(2).withDay(date(10, 5)));
+
+        var changes = SeriesEditor.delete(later, dates, 301, THIS_AND_FOLLOWING);
+
+        var left = changes.updatedSeries.get(0).schedule();
+        // A schedule that ends before it begins would not come back from a backup.
+        assertEquals(SemesterRules.ScheduleCheck.OK, SemesterRules.checkSchedule(SEMESTER, left));
+        assertEquals(weekly(MONDAY, date(10, 12), date(10, 12)), left);
     }
 
     @Test

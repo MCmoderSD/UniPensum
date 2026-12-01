@@ -36,24 +36,16 @@ public final class SemesterDefaults {
 
     /**
      * The next 16-week term, starting on the first Monday of April or October, that has not ended
-     * before {@code today} and does not overlap an existing semester.
+     * before {@code today} and does not overlap an existing semester, however far ahead that one is.
      */
     public static Period suggest(LocalDate today, List<Semester> existing) {
-        for (var year = today.getYear() - 1; year <= today.getYear() + 3; year++) {
+        for (var year = today.getYear() - 1; ; year++) {
             for (var month : new int[]{4, 10}) {
                 var start = LocalDate.of(year, month, 1).with(TemporalAdjusters.nextOrSame(MONDAY));
                 var end = lectureEnd(start);
-                if (end.isBefore(today) || overlapsAny(start, end, existing)) continue;
+                if (end.isBefore(today) || existing.stream().anyMatch(other -> other.overlaps(start, end))) continue;
                 return new Period(start, end);
             }
         }
-        throw new IllegalStateException("No free semester slot within four years of " + today);
-    }
-
-    private static boolean overlapsAny(LocalDate start, LocalDate end, List<Semester> existing) {
-        for (var semester : existing) {
-            if (!start.isAfter(semester.end()) && !semester.start().isAfter(end)) return true;
-        }
-        return false;
     }
 }

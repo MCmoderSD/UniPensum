@@ -11,6 +11,8 @@ import androidx.fragment.app.FragmentManager;
 import java.time.LocalDate;
 import java.util.Objects;
 
+import de.mcmodersd.unipensum.domain.logic.Weeks;
+
 /** Picks a date from a month calendar. Delivers {@link #RESULT_EPOCH_DAY} under the request key and closes. */
 public final class DatePickerSheet extends UpSheet {
 
@@ -24,8 +26,8 @@ public final class DatePickerSheet extends UpSheet {
     private static final String ARG_WEEKDAYS_ONLY = "weekdaysOnly";
 
     /**
-     * @param min          earliest selectable date, or {@code null} for no limit
-     * @param max          latest selectable date, or {@code null} for no limit
+     * @param min          earliest selectable date, or {@code null} for the first one the app can show
+     * @param max          latest selectable date, or {@code null} for the last one the app can show
      * @param weekdaysOnly hide Saturday and Sunday
      */
     public static void show(FragmentManager manager, String requestKey, CharSequence title, LocalDate selected,
@@ -34,8 +36,8 @@ public final class DatePickerSheet extends UpSheet {
         args.putString(ARG_KEY, requestKey);
         args.putCharSequence(ARG_TITLE, title);
         args.putLong(ARG_SELECTED, selected.toEpochDay());
-        args.putLong(ARG_MIN, min == null ? LocalDate.of(2000, 1, 1).toEpochDay() : min.toEpochDay());
-        args.putLong(ARG_MAX, max == null ? LocalDate.of(2100, 12, 31).toEpochDay() : max.toEpochDay());
+        args.putLong(ARG_MIN, (min == null ? Weeks.FIRST_DAY : min).toEpochDay());
+        args.putLong(ARG_MAX, (max == null ? Weeks.LAST_DAY : max).toEpochDay());
         args.putBoolean(ARG_WEEKDAYS_ONLY, weekdaysOnly);
         var sheet = new DatePickerSheet();
         sheet.setArguments(args);

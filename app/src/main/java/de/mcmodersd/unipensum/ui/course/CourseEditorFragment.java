@@ -212,7 +212,7 @@ public class CourseEditorFragment extends Fragment {
         if (draft.isNew()) {
             repository.createCourse(course, snapshot, new Done<>());
         } else {
-            repository.saveCourse(course, snapshot, new Done<>());
+            repository.saveCourse(course, new ArrayList<>(draft.opened()), snapshot, new Done<>());
         }
     }
 

@@ -439,7 +439,10 @@ public class TimetableStoreTest {
         db.execSQL("UPDATE series SET link = 'ftp://old.example/x'");
         var stored = TimetableStore.loadCourse(db, courseId);
 
-        TimetableStore.saveCourse(db, new Course(courseId, semesterId, "Renamed", TEAL, null), stored.series());
+        TimetableStore.saveCourse(
+                db, new Course(courseId, semesterId, "Renamed", TEAL, null),
+                stored.series(), stored.series()
+        );
 
         var reloaded = TimetableStore.loadCourse(db, courseId);
         assertEquals("Renamed", reloaded.course().name());
@@ -458,16 +461,14 @@ public class TimetableStoreTest {
         );
         assertEquals("https://moodle.example/c/1", TimetableStore.loadCourse(db, courseId).course().moodleLink());
 
+        var series = TimetableStore.loadCourse(db, courseId).series();
         TimetableStore.saveCourse(
                 db, new Course(courseId, semesterId, "Math", BLUE, "https://moodle.example/c/2"),
-                TimetableStore.loadCourse(db, courseId).series()
+                series, series
         );
         assertEquals("https://moodle.example/c/2", TimetableStore.loadCourse(db, courseId).course().moodleLink());
 
-        TimetableStore.saveCourse(
-                db, new Course(courseId, semesterId, "Math", BLUE, "   "),
-                TimetableStore.loadCourse(db, courseId).series()
-        );
+        TimetableStore.saveCourse(db, new Course(courseId, semesterId, "Math", BLUE, "   "), series, series);
         assertNull(TimetableStore.loadCourse(db, courseId).course().moodleLink());
     }
 
@@ -602,7 +603,7 @@ public class TimetableStoreTest {
 
         TimetableStore.saveCourse(
                 db, new Course(courseId, semesterId, "  Algebra ", TEAL, null),
-                List.of(changedMonday, added)
+                stored, List.of(changedMonday, added)
         );
 
         var reloaded = TimetableStore.loadCourse(db, courseId);
@@ -615,6 +616,94 @@ public class TimetableStoreTest {
         assertEquals("B2", timetable.on(date(10, 12)).get(0).session().details().room());
         assertEquals(1, timetable.on(date(10, 9)).size());
         assertTrue(timetable.on(date(10, 8)).isEmpty());
+    }
+
+    // --- editors that were open while the events changed elsewhere ---
+
+    private SessionDetails lectureIn(String room) {
+        return new SessionDetails(
+                LECTURE, 8 * 60, 11 * 60, IN_PERSON, false,
+                room, null, lecturerId, null, NO_REMINDER
+        );
+    }
+
+    /** A course with five Mondays, from {@link #START} to November 2. */
+    private long fiveMondays() {
+        return course(semester(START, END), series(lecture(), MONDAY, START, date(11, 2), 1));
+    }
+
+    /** Saves the course as the editor does: the series as it opened them, and as it leaves them. */
+    private void save(long courseId, List<Series> opened, List<Series> drafts) {
+        var semesterId = TimetableStore.loadCourse(db, courseId).semester().id();
+        TimetableStore.saveCourse(db, new Course(courseId, semesterId, "Algebra", TEAL, null), opened, drafts);
+    }
+
+    @Test
+    public void saveCourse_keepsDatesDeletedWhileTheEditorWasOpen() {
+        var courseId = fiveMondays();
+        var opened = TimetableStore.loadCourse(db, courseId).series();
+        TimetableStore.deleteSession(db, sessionIdOn(date(10, 19)), THIS_AND_FOLLOWING);
+
+        save(courseId, opened, opened);
+
+        assertEquals(2, rows("session"));
+        assertEquals(date(10, 18), TimetableStore.loadCourse(db, courseId).series().get(0).schedule().last());
+    }
+
+    @Test
+    public void saveCourse_leavesASeriesDeletedWhileTheEditorWasOpenDeleted() {
+        var courseId = fiveMondays();
+        var opened = TimetableStore.loadCourse(db, courseId).series();
+        TimetableStore.deleteSession(db, sessionIdOn(date(10, 19)), ALL);
+        var edited = new Series(opened.get(0).id(), courseId, lectureIn("B2"), opened.get(0).schedule());
+
+        save(courseId, opened, List.of(edited));
+
+        assertEquals(0, rows("series"));
+        assertEquals("Algebra", TimetableStore.loadCourse(db, courseId).course().name());
+    }
+
+    @Test
+    public void saveCourse_keepsASeriesSplitOffWhileTheEditorWasOpen() {
+        var courseId = fiveMondays();
+        var opened = TimetableStore.loadCourse(db, courseId).series();
+        TimetableStore.editSession(
+                db, sessionIdOn(date(10, 19)), THIS_AND_FOLLOWING,
+                lectureIn("B2"), null, null
+        );
+
+        save(courseId, opened, opened);
+
+        assertEquals(2, rows("series"));
+        assertEquals(5, rows("session"));
+        assertEquals("B2", TimetableStore.loadTimetable(db).on(date(11, 2)).get(0).session().details().room());
+    }
+
+    @Test
+    public void saveCourse_appliesAChangeWithoutUndoingADeletionMadeMeanwhile() {
+        var courseId = fiveMondays();
+        var opened = TimetableStore.loadCourse(db, courseId).series();
+        TimetableStore.deleteSession(db, sessionIdOn(date(10, 19)), THIS_AND_FOLLOWING);
+        var edited = new Series(opened.get(0).id(), courseId, lectureIn("C3"), opened.get(0).schedule());
+
+        save(courseId, opened, List.of(edited));
+
+        assertEquals(2, rows("session"));
+        var left = TimetableStore.loadCourse(db, courseId).series().get(0);
+        assertEquals(date(10, 18), left.schedule().last());
+        assertEquals("C3", left.details().room());
+    }
+
+    @Test
+    public void editSession_withAnUnchangedSchedule_keepsDatesDeletedMeanwhile() {
+        fiveMondays();
+        var first = sessionIdOn(date(10, 5));
+        TimetableStore.deleteSession(db, sessionIdOn(date(10, 19)), THIS_AND_FOLLOWING);
+
+        TimetableStore.editSession(db, first, ALL, lectureIn("B2"), null, null);
+
+        assertEquals(2, rows("session"));
+        assertEquals("B2", TimetableStore.loadTimetable(db).on(date(10, 12)).get(0).session().details().room());
     }
 
     @Test

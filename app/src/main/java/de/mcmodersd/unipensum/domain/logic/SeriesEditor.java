@@ -30,33 +30,38 @@ public final class SeriesEditor {
     /**
      * @param sessions all sessions of {@code series}
      * @param day      new date of the edited session, used for {@link EditScope#THIS_ONLY}
-     * @param schedule new recurrence, used for the series scopes. For
-     *                 {@link EditScope#THIS_AND_FOLLOWING} its first day is raised to the edited session's date.
+     * @param schedule new recurrence, used for the series scopes, {@code null} if the user did not change it:
+     *                 the dates then stay as they are. For {@link EditScope#THIS_AND_FOLLOWING} its first day is
+     *                 raised to the edited session's date.
      * @throws IllegalArgumentException if the date or schedule violates the semester rules
      */
     public static ChangeSet edit(Semester semester, Series series, ArrayList<Session> sessions, long sessionId,
                                  EditScope scope, SessionDetails details, LocalDate day, Schedule schedule) {
         var target = find(sessions, sessionId);
+        var forWholeSeries = schedule == null ? series.schedule() : schedule;
         return switch (scope) {
             case THIS_ONLY -> editOne(semester, target, details, day);
-            case THIS_AND_FOLLOWING -> {
-                if (!isFirst(sessions, target)) {
-                    yield editFollowing(semester, series, sessions, target, details, schedule);
-                }
-                yield editAll(semester, series, sessions, target.details(), details, schedule);
-            }
-            case ALL -> editAll(semester, series, sessions, target.details(), details, schedule);
+            case THIS_AND_FOLLOWING -> isFirst(sessions, target)
+                    ? editAll(semester, series, sessions, target.details(), details, forWholeSeries)
+                    : editFollowing(semester, series, sessions, target, details, schedule);
+            case ALL -> editAll(semester, series, sessions, target.details(), details, forWholeSeries);
         };
     }
 
     /**
-     * Edits a series as a whole without going through one of its sessions, as the course editor does.
-     * The series template is the baseline: fields that differ from it are carried over to every session,
-     * fields that stay as they are keep each session's individual value.
+     * Edits a series as a whole without going through one of its sessions, as the course editor does. What the
+     * user changed is what differs between {@code opened} and {@code edited}: it is carried over to the stored
+     * series and every session. Everything else keeps its stored value, also what was changed elsewhere while
+     * the editor was open, and each session's individual values.
+     *
+     * @param stored the series as it is now
+     * @param opened the series as it was when the editor opened
+     * @param edited the series as the editor leaves it
      */
-    public static ChangeSet editSeries(Semester semester, Series series, ArrayList<Session> sessions,
-                                       SessionDetails details, Schedule schedule) {
-        return editAll(semester, series, sessions, series.details(), details, schedule);
+    public static ChangeSet editSeries(Semester semester, Series stored, ArrayList<Session> sessions,
+                                       Series opened, Series edited) {
+        var schedule = edited.schedule().equals(opened.schedule()) ? stored.schedule() : edited.schedule();
+        return editAll(semester, stored, sessions, opened.details(), edited.details(), schedule);
     }
 
     public static ChangeSet delete(Series series, ArrayList<Session> sessions, long sessionId, EditScope scope) {
@@ -116,17 +121,20 @@ public final class SeriesEditor {
     }
 
     private static ChangeSet editFollowing(Semester semester, Series series, ArrayList<Session> sessions, Session target,
-                                           SessionDetails details, Schedule schedule) {
-        requireValidSchedule(semester, schedule);
+                                           SessionDetails details, Schedule changed) {
         var old = series.schedule();
+        // Unchanged, the new series goes on like the old one. A date moved behind its end takes the end along.
+        var schedule = changed != null ? changed
+                : old.withLast(old.last().isBefore(target.day()) ? target.day() : old.last());
+        requireValidSchedule(semester, schedule);
         var before = target.details();
         var template = carryOver(before, details, series.details());
         var following = followingOf(sessions, target);
 
-        var sameRhythm = schedule.weekday() == old.weekday()
-                && schedule.last().equals(old.last())
-                && schedule.intervalWeeks() == old.intervalWeeks()
-                && !schedule.first().isAfter(target.day());
+        var sameRhythm = changed == null || (changed.weekday() == old.weekday()
+                && changed.last().equals(old.last())
+                && changed.intervalWeeks() == old.intervalWeeks()
+                && !changed.first().isAfter(target.day()));
 
         var newFirst = schedule.first().isBefore(target.day()) ? target.day() : schedule.first();
         if (sameRhythm) {
@@ -167,9 +175,15 @@ public final class SeriesEditor {
         }
     }
 
-    /** The old series stops the day before the split. */
+    /**
+     * The old series stops the day before the split, but never later than it did and never before it begins,
+     * also if the session at the split was moved outside the period of the series.
+     */
     private static Schedule endBefore(Schedule schedule, Session target) {
-        return schedule.withLast(target.day().minusDays(1));
+        var last = target.day().minusDays(1);
+        if (last.isAfter(schedule.last())) last = schedule.last();
+        if (last.isBefore(schedule.first())) last = schedule.first();
+        return schedule.withLast(last);
     }
 
     private static Session find(ArrayList<Session> sessions, long sessionId) {

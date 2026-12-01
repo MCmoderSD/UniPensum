@@ -7,6 +7,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -38,6 +40,8 @@ public final class BackupManager {
 
     /** The versions of the installed app, to compare a backup's {@code BackupInfo} with. */
     public record Current(int format, int schema, int appVersionCode, String appVersion) { }
+
+    private static final String TAG = "BackupManager";
 
     private final Context context;
     private final Database database;
@@ -97,6 +101,23 @@ public final class BackupManager {
             public void onError(Exception error) {
                 clear(password);
                 callback.onError(error);
+            }
+        });
+    }
+
+    /**
+     * Removes the file at {@code target} if nothing is in it, for an export that will not happen: the system creates
+     * the file as soon as its name is chosen, and left behind it would pass for a backup. A file that holds data,
+     * such as an older backup the user picked to replace, stays.
+     */
+    public void discardIfEmpty(Uri target) {
+        worker.execute(() -> {
+            var resolver = context.getContentResolver();
+            try (var file = resolver.openFileDescriptor(target, "r")) {
+                if (file != null && file.getStatSize() == 0) DocumentsContract.deleteDocument(resolver, target);
+            } catch (IOException | RuntimeException refused) {
+                // Not every place the user can save to allows deleting; the empty file then stays.
+                Log.w(TAG, "Could not remove the empty file", refused);
             }
         });
     }

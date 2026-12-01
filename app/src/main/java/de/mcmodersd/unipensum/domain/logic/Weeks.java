@@ -5,15 +5,20 @@ import static java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 
 /** Maps pager positions to weeks: position 0 is the week of {@link #ANCHOR}, one position per week. */
 public final class Weeks {
 
-    /** A Monday, early enough for any semester anyone will enter. */
-    public static final LocalDate ANCHOR = LocalDate.of(2020, 1, 6);
+    /** The first and the last day the app shows, which are also the limits of the date pickers. */
+    public static final LocalDate FIRST_DAY = LocalDate.of(1970, 1, 1);
+    public static final LocalDate LAST_DAY = LocalDate.of(2100, 12, 31);
 
-    /** Roughly 30 years, until the end of 2049. */
-    public static final int PAGE_COUNT = 52 * 30;
+    /** The Monday of the week of {@link #FIRST_DAY}. */
+    public static final LocalDate ANCHOR = FIRST_DAY.with(TemporalAdjusters.previousOrSame(MONDAY));
+
+    /** One page for every week up to the one of {@link #LAST_DAY}. */
+    public static final int PAGE_COUNT = positionOf(LAST_DAY) + 1;
 
     private Weeks() { }
 

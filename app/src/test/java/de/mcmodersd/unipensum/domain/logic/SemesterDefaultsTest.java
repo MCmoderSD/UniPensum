@@ -49,6 +49,15 @@ public class SemesterDefaultsTest {
     }
 
     @Test
+    public void looksAsFarAheadAsTheExistingSemestersReach() {
+        var studies = new Semester(1, LocalDate.of(2026, 10, 1), LocalDate.of(2030, 9, 30), null);
+
+        var period = SemesterDefaults.suggest(LocalDate.of(2026, 11, 30), List.of(studies));
+
+        assertEquals(LocalDate.of(2030, 10, 7), period.start());
+    }
+
+    @Test
     public void lectureEnd_isSixteenWeeksAfterTheStart_endingOnAFridayForAMonday() {
         var start = LocalDate.of(2026, 10, 5);
 

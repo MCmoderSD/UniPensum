@@ -35,8 +35,7 @@ public final class SemesterRules {
         if (!candidate.end().isAfter(candidate.start())) return SemesterCheck.INVALID_RANGE;
         for (var other : others) {
             if (other.id() == candidate.id()) continue;
-            var overlaps = !candidate.start().isAfter(other.end()) && !other.start().isAfter(candidate.end());
-            if (overlaps) return SemesterCheck.OVERLAPS_OTHER;
+            if (other.overlaps(candidate.start(), candidate.end())) return SemesterCheck.OVERLAPS_OTHER;
         }
         return SemesterCheck.OK;
     }
@@ -95,6 +94,13 @@ public final class SemesterRules {
                 changes.deletedSeriesIds.add(current.id());
                 deletedSeries.add(current.id());
                 continue;
+            }
+
+            // A series that lies outside the new period is only kept for the sessions that were moved into it. Its
+            // pattern shrinks to the one day at that end of the period, so that it stays inside the semester.
+            if (newFirst.isAfter(newLast)) {
+                var edge = newLast.isBefore(updated.start()) ? updated.start() : updated.end();
+                resized = new Schedule(schedule.weekday(), edge, edge, schedule.intervalWeeks());
             }
 
             if (!resized.equals(schedule)) {

@@ -175,7 +175,7 @@ public class WeekFragment extends Fragment {
     }
 
     /**
-     * The pager says "Page 360 of 1560" when a week is turned, the place among every week there is, which means
+     * The pager says "Page 2971 of 6836" when a week is turned, the place among every week there is, which means
      * nothing. The week itself is said by the subtitle, a live region, so that report is left out.
      */
     private static final class WeekPositionDelegate extends AccessibilityDelegateCompat {

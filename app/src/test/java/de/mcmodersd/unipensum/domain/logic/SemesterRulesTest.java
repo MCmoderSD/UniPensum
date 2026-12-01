@@ -180,6 +180,39 @@ public class SemesterRulesTest {
     }
 
     @Test
+    public void resize_seriesBeforeTheNewStart_keptForAMovedSession_staysValid() {
+        var updated = semester(1, date(11, 2), date(11, 13));
+        var early = series(10, weekly(MONDAY, date(10, 5), date(10, 19)));
+        var sessions = allSessions(early);                                   // Oct 5, 12, 19
+        sessions.set(2, sessions.get(2).withDay(date(11, 9)));
+
+        var changes = SemesterRules.resize(OLD, updated, List.of(early), sessions);
+
+        var schedule = changes.updatedSeries.get(0).schedule();
+        assertEquals(weekly(MONDAY, date(11, 2), date(11, 2)), schedule);
+        assertEquals(ScheduleCheck.OK, SemesterRules.checkSchedule(updated, schedule));
+        // The shrunk pattern holds a Monday of its own, which must not turn into a session.
+        assertTrue(changes.newSessions.isEmpty());
+        assertEquals(List.of(100L, 101L), changes.deletedSessionIds);
+    }
+
+    @Test
+    public void resize_seriesAfterTheNewEnd_keptForAMovedSession_staysValid() {
+        var updated = semester(1, date(10, 5), date(10, 23));
+        var late = series(10, weekly(MONDAY, date(10, 26), date(11, 9)));
+        var sessions = allSessions(late);                                    // Oct 26, Nov 2, 9
+        sessions.set(0, sessions.get(0).withDay(date(10, 5)));
+
+        var changes = SemesterRules.resize(OLD, updated, List.of(late), sessions);
+
+        var schedule = changes.updatedSeries.get(0).schedule();
+        assertEquals(weekly(MONDAY, date(10, 23), date(10, 23)), schedule);
+        assertEquals(ScheduleCheck.OK, SemesterRules.checkSchedule(updated, schedule));
+        assertTrue(changes.newSessions.isEmpty());
+        assertEquals(List.of(101L, 102L), changes.deletedSessionIds);
+    }
+
+    @Test
     public void resize_extendingTheStart_leavesSeriesUntouched() {
         var updated = semester(1, date(9, 28), date(11, 13));
         var series = series(10, weekly(MONDAY, date(10, 5), date(11, 13)));
