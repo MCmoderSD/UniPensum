@@ -35,8 +35,7 @@ public final class SemesterRules {
         if (!candidate.end().isAfter(candidate.start())) return SemesterCheck.INVALID_RANGE;
         for (var other : others) {
             if (other.id() == candidate.id()) continue;
-            var overlaps = !candidate.start().isAfter(other.end()) && !other.start().isAfter(candidate.end());
-            if (overlaps) return SemesterCheck.OVERLAPS_OTHER;
+            if (other.overlaps(candidate.start(), candidate.end())) return SemesterCheck.OVERLAPS_OTHER;
         }
         return SemesterCheck.OK;
     }

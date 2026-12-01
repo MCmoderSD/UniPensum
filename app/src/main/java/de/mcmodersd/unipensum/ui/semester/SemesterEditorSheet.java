@@ -287,7 +287,7 @@ public final class SemesterEditorSheet extends UpSheet {
     private String overlappingName(Semester candidate) {
         for (var other : others) {
             if (other.id() == candidate.id()) continue;
-            if (!candidate.start().isAfter(other.end()) && !other.start().isAfter(candidate.end())) {
+            if (other.overlaps(candidate.start(), candidate.end())) {
                 return SemesterNames.display(requireContext(), other);
             }
         }

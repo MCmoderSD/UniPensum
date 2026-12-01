@@ -43,17 +43,10 @@ public final class SemesterDefaults {
             for (var month : new int[]{4, 10}) {
                 var start = LocalDate.of(year, month, 1).with(TemporalAdjusters.nextOrSame(MONDAY));
                 var end = lectureEnd(start);
-                if (end.isBefore(today) || overlapsAny(start, end, existing)) continue;
+                if (end.isBefore(today) || existing.stream().anyMatch(other -> other.overlaps(start, end))) continue;
                 return new Period(start, end);
             }
         }
         throw new IllegalStateException("No free semester slot within four years of " + today);
-    }
-
-    private static boolean overlapsAny(LocalDate start, LocalDate end, List<Semester> existing) {
-        for (var semester : existing) {
-            if (!start.isAfter(semester.end()) && !semester.start().isAfter(end)) return true;
-        }
-        return false;
     }
 }
